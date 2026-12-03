@@ -19,9 +19,21 @@ Linux host daemon, CLI, and Rust protocol library for the **Flydigi Apex 6 / 6 P
 
 ## Requirements
 
+### Controller prerequisite
+
+- **Enable "Allow third-party access"** on your Apex 6 (stored in the controller's global settings; can be toggled via [`openflydigi`](https://github.com/mkaliaha/openflydigi) or Flydigi Space Station). Without this enabled, the controller refuses cooperative third-party takeover (`0x1C`) and will not stream full vendor input reports.
+
+### System & build dependencies
+
 - Linux with `/dev/uhid` support
-- PipeWire (optional for `--no-audio` rumble-only mode; `libpipewire` dev headers required to build `flydigi-daemon`)
+- PipeWire (runtime audio capture is optional via `--no-audio`, but `libpipewire` dev headers + `clang` are needed to compile `flydigi-daemon` because `pipewire-rs` uses `bindgen`)
 - Rust toolchain (`cargo`)
+
+Distro build packages:
+
+- **Arch / CachyOS**: `sudo pacman -S pipewire clang pkgconf`
+- **Fedora**: `sudo dnf install pipewire-devel clang pkgconf`
+- **Debian / Ubuntu**: `sudo apt install libpipewire-0.3-dev clang libclang-dev pkg-config`
 
 ---
 
@@ -45,7 +57,7 @@ sudo udevadm trigger --subsystem-match=hidraw
 
 ### 3. Hide the real `37d7:2502` from SDL / Steam
 
-So Steam and Proton only bind the virtual pad (`37d7:2501`) and don't fight `flydigi-daemon` for the real device, set these environment variables in your session environment (e.g. `~/.config/environment.d/flydigi.conf` or UWSM `~/.config/uwsm/env`):
+So Steam and Proton only bind the virtual pad (`37d7:2501`) and don't fight `flydigi-daemon` for the real device, set these environment variables in your session environment (e.g. `~/.config/environment.d/flydigi.conf` or UWSM `~/.config/uwsm/env`) and log back in:
 
 ```sh
 SDL_GAMECONTROLLER_IGNORE_DEVICES=0x37d7/0x2502
@@ -67,13 +79,28 @@ systemctl --user enable --now flydigi-daemon.service
 
 ---
 
+## Configuration
+
+`~/.config/flydigi-daemon/config.toml` is optional — defaults apply if omitted. See [contrib/config.toml.example](contrib/config.toml.example) for every option (`[audio]`, `[rumble]`, and `[games]`).
+
+Key `[games]` targeting modes:
+- `mode = "auto"` *(default)*: uses Hyprland window focus if Hyprland is running, otherwise falls back to PipeWire + `/proc` game-stream auto-detection.
+- `mode = "hyprland"`: Hyprland active-window tracking only (`tags`, `content_types`, `classes`).
+- `mode = "pipewire"`: compositor-agnostic PipeWire + `/proc` game detection (`media.role=Game`, Steam/Proton `SteamAppId`/`SteamGameId`, Wine `.exe`, plus custom `apps = [...]` substrings for emulators or non-Steam titles).
+- `mode = "sink"`: captures the default PipeWire output sink (all system audio, like Windows xHaptics).
+- `mode = "manual"`: captures nothing until set via `flydigi-ctl target ...`.
+
+Apply config edits live without restarting: `flydigi-ctl reload` (or `systemctl --user reload flydigi-daemon`).
+
+---
+
 ## CLI Usage (`flydigi-ctl`)
 
 ```sh
 # Daemon status (add --json for scripts/bars, or --direct to query hardware without daemon)
 flydigi-ctl status
 flydigi-ctl status --json
-flydigi-ctl --direct status
+flydigi-ctl status --direct
 
 # Toggle audio haptics (persisted to ~/.config/flydigi-daemon/config.toml)
 flydigi-ctl audio on
@@ -106,6 +133,32 @@ flydigi-ctl dock '#8aadf4' --shape outline --background '#1e2030' --width 2
 flydigi-ctl dock '#8aadf4' --shape gradient --colors '#8aadf4,#c6a0f6,#f5a97f'
 flydigi-ctl dock off
 ```
+
+---
+
+## Verification & Troubleshooting
+
+Check that the daemon started, chose the expected targeting backend, and sees the pad:
+
+```sh
+flydigi-ctl status
+journalctl --user -u flydigi-daemon.service -n 30 --no-pager
+```
+
+Common checks:
+- **`no access to /dev/uhid`**: Verify `/etc/udev/rules.d/70-flydigi-daemon.rules` is installed and reloaded (`getfacl /dev/uhid` should list your user).
+- **Controller shows `asleep / docked` even while awake**: Confirm **Allow third-party access** is enabled on the controller.
+- **Game audio not captured on a non-Steam / native title**: Check `flydigi-ctl status` (`Capturing:`), add a substring of the game's PipeWire stream name to `apps = [...]` under `[games]`, or test immediately with `flydigi-ctl target sink` / `flydigi-ctl target stream <name>`.
+- **Hardware check without the daemon**: `flydigi-ctl status --direct` queries the Apex 6 and CD2 dock directly over hidraw.
+
+---
+
+## Limitations & Coexistence
+
+- **Button remapping scope**: Plain layer-0 button-to-button remaps (including `M1–M4` and `LM/RM`) and disabled buttons are mirrored. Timing/turbo triggers, keyboard/mouse bindings, macros, and shift layers are left untouched.
+- **Coexisting with `openflydigi`**: You can edit controller settings, profiles, and button remaps in `openflydigi` while `flydigi-daemon` runs (writes coordinate via `flock`, and remaps refresh automatically on the next 20 s heartbeat). Avoid running `openflydigi`'s grip waveform/vibration tests or DualSense relay at the same time (they compete for the grip stream), and note that `openflydigi`'s live input testers may not see inputs while the pad is claimed.
+- **Controller lighting (`flydigi-ctl color`)**: Updates the active profile slot's `LGHT` block (solid or off). Writes are CRC32-checked and skipped when unchanged to avoid unnecessary flash wear.
+- **CD2 dock lighting (`flydigi-ctl dock`)**: Uploading a frame replaces Flydigi's built-in "Default" dock animation; only Flydigi Space Station on Windows can restore that factory animation.
 
 ---
 
