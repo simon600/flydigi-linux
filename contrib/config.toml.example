@@ -1,0 +1,50 @@
+# ~/.config/flydigi-daemon/config.toml
+# All keys are optional; these are the defaults.
+# Apply edits live: `flydigi-ctl reload` or `systemctl --user reload flydigi-daemon`
+
+[audio]
+# Audio haptics: mix game audio and rumble on the Apex 6 Pro's grip voice coils.
+# When false: no PipeWire capture, and Steam/SDL rumble goes straight to firmware.
+enabled = true
+# Multiplier on top of automatic gain
+gain = 1.0
+# Low-pass filter cutoff (Hz)
+cutoff_hz = 100.0
+# Automatic gain: brings recent (~2 s) bass peak toward this share of full scale...
+target = 0.8
+# ...by at most this multiplier
+max_gain = 30.0
+# Noise gate: opens above max(gate, gate_relative * recent_peak)
+gate = 0.01
+gate_relative = 0.1
+# Steady sound (music, engines) plays at this fraction of a transient hit
+bed = 0.25
+# Transient hit decay time (ms)
+hit_decay_ms = 80.0
+# Minimum fraction of 30 s peak bass required to count as a hit (0 = any jump)
+hit_threshold = 0.15
+
+[rumble]
+# Steam / game rumble synthesized as grip tones: strong -> left grip, weak -> right grip
+strong_hz = 80.0
+weak_hz = 160.0
+# Rumble amplitude multiplier (1.0 = full scale at 255)
+gain = 1.0
+
+[games]
+# How to pick which audio stream to capture:
+#   "auto"     - Hyprland window focus when running Hyprland, else PipeWire game auto-detection
+#   "hyprland" - Hyprland window focus only
+#   "pipewire" - Compositor-agnostic PipeWire + /proc game detection (Steam/Proton/Wine/media.role)
+#   "sink"     - Capture the default PipeWire output sink (all system audio)
+#   "manual"   - Capture nothing until set via `flydigi-ctl target ...`
+mode = "auto"
+
+# Hyprland focus matching (used when mode = "auto" on Hyprland, or mode = "hyprland")
+tags = ["games"]
+content_types = ["game"]
+classes = []
+
+# Extra case-insensitive PipeWire node/application name substrings to treat as games
+# in `pipewire` / `auto` fallback mode (e.g. ["pcsx2", "rpcs3", "dolphin-emu"])
+apps = []

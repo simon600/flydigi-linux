@@ -1,0 +1,16 @@
+[package]
+name = "flydigi-ctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CLI for flydigi-daemon and direct Flydigi Apex 6 / CD2 dock lighting control"
+
+[dependencies]
+flydigi = { path = "../flydigi" }
+clap = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "flydigi-ctl"
+path = "src/main.rs"

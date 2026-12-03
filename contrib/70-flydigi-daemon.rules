@@ -1,0 +1,20 @@
+# flydigi-daemon: install to /etc/udev/rules.d/ (uaccess must come before 73-seat-late)
+#
+#   sudo install -m644 contrib/70-flydigi-daemon.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload
+#   sudo udevadm trigger --action=add /sys/devices/virtual/misc/uhid
+#   sudo udevadm trigger --subsystem-match=hidraw
+
+# /dev/uhid for the active session, so the daemon (a user service) can create
+# the virtual pad. static_node: the node exists before the module loads.
+KERNEL=="uhid", SUBSYSTEM=="misc", OPTIONS+="static_node=uhid", TAG+="uaccess"
+
+# The virtual pad's hidraw node, so Steam's SDL can open it. Steam's own rule
+# (60-steam-input.rules) matches ATTRS{idVendor}, which a uhid device lacks.
+SUBSYSTEM=="hidraw", KERNELS=="0003:37D7:2501.*", DEVPATH=="/devices/virtual/misc/uhid/*", TAG+="uaccess"
+
+# The real Flydigi Apex 6 / 6 Pro (receiver or wired) hidraw node
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="37d7", ATTRS{idProduct}=="2502", TAG+="uaccess"
+
+# The Flydigi CD2 charging dock hidraw node (for `flydigi-ctl dock`)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="37d7", ATTRS{idProduct}=="6001", TAG+="uaccess"

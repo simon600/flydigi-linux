@@ -1,0 +1,14 @@
+[Unit]
+Description=Flydigi Apex 6 host daemon (virtual UHID pad, onboard remaps, PipeWire grip haptics)
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/flydigi-daemon
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=graphical-session.target
